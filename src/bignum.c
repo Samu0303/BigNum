@@ -1,7 +1,10 @@
 #include "bignum.h"
+#include <math.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
 static const size_t init_capacity = 32;
 
@@ -17,6 +20,12 @@ int init_bn(BIGNUM *bn) {
 
     error:
     return -1;
+}
+
+void free_bn(BIGNUM *bn) {
+
+    if (!bn) return;
+    free(bn->num);
 }
 
 int resize(uint8_t **ptr, size_t size) {
@@ -100,6 +109,65 @@ int bn_mul_number(BIGNUM *bn, const uint8_t n) {
     return -1;
 }
 
+static int bn_remove_zero(BIGNUM *bn) {
+
+    if (!bn) return -1;
+    
+    size_t size = bn->size;
+
+    while (size > 1 && bn->num[size-1] == 0) {
+        size --;
+    }
+
+    return resize_bn(bn, size);
+}
+
+int bn_div_number(BIGNUM *bn, const uint8_t n) {
+
+    if (!bn | !n) goto error;
+
+    uint16_t remainder = 0;
+
+    for (size_t i = bn->size; i > 0; i--) {
+
+        uint16_t q = remainder * BASE  + bn->num[i-1];
+
+        bn->num[i-1] = q / n;
+        remainder = q % n;
+    }
+
+    bn_remove_zero(bn);
+
+    return remainder;
+
+    error:
+    return -1;
+}
+
+int assign_bn(BIGNUM *bn, BIGNUM* bn2) {
+
+    if (!bn || !bn2) goto error;
+
+    if (bn->num) 
+        free(bn->num);
+
+    if (resize_bn(bn,bn2->size) == -1) goto error;
+
+    memcpy(bn->num, bn2->num, bn->size);
+
+    return 0;
+
+    error:
+    return -1;
+}
+
+bool bn_is_zero(BIGNUM *bn) {
+
+    if (!bn) return 0;
+
+    return (bn->size == 1 && !bn->num[0]);
+}
+
 int bn_from_string(BIGNUM *bn, const char *n) {
 
     if (!bn || !n) goto error;
@@ -120,4 +188,37 @@ int bn_from_string(BIGNUM *bn, const char *n) {
 
     error:
     return -1;
+}
+
+char *bn_to_string(BIGNUM *bn) {
+
+    if (!bn) goto error;
+
+    size_t digits = (size_t)(ceil(bn->size * (log_10(BASE))));
+
+    char *s = calloc(digits + 1, sizeof(char));
+    size_t s_index = digits;
+
+    BIGNUM bn2;
+    init_bn(&bn2);
+    assign_bn(&bn2, bn);
+
+    int remainder = 0;
+
+    do {
+        
+        remainder = bn_div_number(&bn2, 10);
+        if (remainder == -1) goto error;
+
+        s[--s_index] = remainder + '0';
+    } while (!bn_is_zero(&bn2));
+
+    memmove(s, s + s_index, digits - s_index + 1);
+
+    free_bn(&bn2);
+
+    return s;
+
+    error:
+    return NULL;
 }
