@@ -12,7 +12,7 @@ int init_bn(BIGNUM *bn) {
     
     if (!bn) goto error;
     
-    bn->size = 0;
+    bn->size = 1;
     bn->capacity = init_capacity;
     bn->num = calloc(bn->capacity,sizeof(uint8_t));
 
@@ -24,7 +24,9 @@ int init_bn(BIGNUM *bn) {
 
 void free_bn(BIGNUM *bn) {
 
+    return;
     if (!bn) return;
+
     free(bn->num);
 }
 
@@ -40,7 +42,7 @@ int resize(uint8_t **ptr, size_t size) {
 
 int resize_bn(BIGNUM *bn, size_t new_size) {
 
-    if (!bn) goto error;
+    if (!bn || !new_size) goto error;
 
     size_t capacity = bn->capacity;
 
@@ -148,8 +150,8 @@ int bn_assign(BIGNUM *bn, BIGNUM* bn2) {
 
     if (!bn || !bn2) goto error;
 
-    if (bn->num) 
-        free(bn->num);
+    // if (bn->num) 
+    //     free(bn->num);
 
     if (resize_bn(bn,bn2->size) == -1) goto error;
 
@@ -163,7 +165,7 @@ int bn_assign(BIGNUM *bn, BIGNUM* bn2) {
 
 bool bn_is_zero(BIGNUM *bn) {
 
-    if (!bn) return 0;
+    if (!bn) return false;
 
     return (bn->size == 1 && !bn->num[0]);
 }
@@ -215,10 +217,82 @@ char *bn_to_string(BIGNUM *bn) {
 
     memmove(s, s + s_index, digits - s_index + 1);
 
-    free_bn(&bn2);
+    // free_bn(&bn2);
 
     return s;
 
     error:
     return NULL;
+}
+
+int bn_cmp(BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (bn1->size < bn2->size) return -1;
+    if (bn1->size > bn2->size) return 1;
+
+    for (size_t i = bn1->size; i > 0; i--) {
+
+        if (bn1->num[i-1] < bn2->num[i-1]) return -1;
+        if (bn1->num[i-1] > bn2->num[i-1]) return 1;
+    }
+
+    return 0;
+}
+
+bool bn_equal(BIGNUM *bn1, BIGNUM *bn2) {
+    
+    return bn_cmp(bn1, bn2) == 0;
+}
+
+bool bn_g(BIGNUM *bn1, BIGNUM *bn2) {
+
+    return bn_cmp(bn1, bn2) > 0;
+}
+
+bool bn_ge(BIGNUM *bn1, BIGNUM *bn2) {
+
+    return bn_cmp(bn1, bn2) >= 0;
+}
+
+bool bn_l(BIGNUM *bn1, BIGNUM *bn2) {
+
+    return bn_cmp(bn1, bn2) < 0;
+}
+
+bool bn_le(BIGNUM *bn1, BIGNUM *bn2) {
+
+    return bn_cmp(bn1, bn2) <= 0;
+}
+
+int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!res || !bn1 || !bn2) goto error;
+
+    size_t size = bn1->size > bn2->size
+                ? bn1->size : bn2->size;
+
+    if (resize_bn(res, size)) goto error;
+
+    uint8_t carry = 0;
+
+    for (size_t i = 0; i < size; i++) {
+
+        uint8_t a = i < bn1->size ? bn1->num[i] : 0;
+        uint8_t b = i < bn2->size ? bn2->num[i] : 0;
+
+        uint16_t sum = a + b + carry;
+
+        res->num[i] = sum % BASE;
+        carry = sum / BASE;
+    }
+
+    if (carry) {
+        if (resize_bn(res, size + 1)) goto error;
+        res->num[size] = carry;
+    }
+
+    return 0;
+
+    error:
+    return -1;
 }

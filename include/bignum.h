@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdbool.h>
 
 #define BASE 256
 
@@ -24,5 +25,19 @@ void free_bn(BIGNUM *bn);
 int bn_from_string(BIGNUM *bn, const char *n);
 
 char *bn_to_string(BIGNUM *bn);
+
+int bn_cmp(BIGNUM *bn1, BIGNUM *bn2);
+
+bool bn_equal(BIGNUM *bn1, BIGNUM *bn2);
+
+bool bn_g(BIGNUM *bn1, BIGNUM *bn2);
+
+bool bn_ge(BIGNUM *bn1, BIGNUM *bn2);
+
+bool bn_l(BIGNUM *bn1, BIGNUM *bn2);
+
+bool bn_le(BIGNUM *bn1, BIGNUM *bn2);
+
+int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2);
 
 #endif
