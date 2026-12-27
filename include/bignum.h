@@ -17,10 +17,12 @@ static inline double my_log(double x, uint32_t base) { return log(x) / log(base)
 
 static inline double log_10(double x) { return my_log(x,10); }
 
-static inline size_t get_digits(size_t len, size_t base) { return (size_t)(ceil(len / log_10(256))); }
-
 int init_bn(BIGNUM *bn);
 
+void free_bn(BIGNUM *bn);
+
 int bn_from_string(BIGNUM *bn, const char *n);
+
+char *bn_to_string(BIGNUM *bn);
 
 #endif
