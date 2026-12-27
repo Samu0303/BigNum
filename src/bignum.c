@@ -144,7 +144,7 @@ int bn_div_number(BIGNUM *bn, const uint8_t n) {
     return -1;
 }
 
-int assign_bn(BIGNUM *bn, BIGNUM* bn2) {
+int bn_assign(BIGNUM *bn, BIGNUM* bn2) {
 
     if (!bn || !bn2) goto error;
 
@@ -201,7 +201,7 @@ char *bn_to_string(BIGNUM *bn) {
 
     BIGNUM bn2;
     init_bn(&bn2);
-    assign_bn(&bn2, bn);
+    bn_assign(&bn2, bn);
 
     int remainder = 0;
 
