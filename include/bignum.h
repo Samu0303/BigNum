@@ -41,4 +41,6 @@ bool bn_le(BIGNUM *bn1, BIGNUM *bn2);
 
 int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2);
 
+int bn_mul(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2);
+
 #endif

@@ -7,6 +7,8 @@
 #include <string.h>
 #include <stdbool.h>
 
+#define MAX(a,b) ((a) >= (b) ? (a) : (b))
+
 static const size_t init_capacity = 32;
 
 int init_bn(BIGNUM *bn) {
@@ -156,16 +158,16 @@ int bn_assign(BIGNUM *bn, BIGNUM* bn2) {
 
     if (!bn || !bn2) goto error;
 
-    if (bn->num) 
-         free(bn->num);
-
     if (resize_bn(bn,bn2->size) == -1) goto error;
 
     memcpy(bn->num, bn2->num, bn->size);
 
     // string representation
     size_t len = strlen(bn2->str);
-    if (!realloc(bn->str, len+1)) goto error;
+
+    char *tmp = realloc(bn->str, len+1);
+    if (!tmp) goto error;
+    bn->str = tmp;
     strcpy(bn->str, bn2->str);
 
     return 0;
@@ -197,7 +199,9 @@ int bn_from_string(BIGNUM *bn, const char *n) {
         if (bn_add_number(bn, n[i] - '0')) goto error;
     }
 
-    if (!realloc(bn->str, n_len)) goto error;
+    char *tmp = realloc(bn->str, n_len);
+    if (!tmp) goto error;
+    bn->str = tmp;
     strcpy(bn->str, n);
 
     return 0;
@@ -231,7 +235,7 @@ char *bn_to_string(BIGNUM *bn) {
 
     memmove(s, s + s_index, digits - s_index + 1);
 
-    // free_bn(&bn2);
+    free_bn(&bn2);
 
     return s;
 
@@ -307,6 +311,47 @@ int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
 
     free(res->str);
     res->str = bn_to_string(res);
+
+    return 0;
+
+    error:
+    return -1;
+}
+
+int bn_mul(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!res || !bn1 || !bn2) goto error;
+
+    size_t size = bn1->size + bn2->size;
+
+    if (resize_bn(res, size)) goto error;
+
+    memset(res->num,0,res->size);
+
+    // small factor and big factor
+    BIGNUM *sf = (bn1->size < bn2->size) ?  bn1 : bn2;
+    BIGNUM *bf = (sf == bn1) ? bn2 : bn1;
+
+    for (size_t i = 0; i < sf->size; i++) {
+
+        uint8_t carry = 0;
+
+        for (size_t j = 0; j < bf->size; j++) {
+            
+            uint16_t prod = res->num[i+j] + sf->num[i] * bf->num[j] + carry;
+
+            res->num[i+j] = prod % BASE;
+            carry = prod / BASE;
+        }
+        res->num[i+bf->size] = carry;
+    }
+
+    if(bn_remove_zero(res)) goto error;
+
+    free(res->str);
+    res->str = bn_to_string(res);
+
+    if(!res->str) goto error;
 
     return 0;
 
