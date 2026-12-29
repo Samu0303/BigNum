@@ -1,6 +1,7 @@
 #include "bignum.h"
 #include <math.h>
 #include <stdatomic.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,9 @@ int init_bn(BIGNUM *bn) {
     bn->size = 1;
     bn->capacity = init_capacity;
     bn->num = calloc(bn->capacity,sizeof(uint8_t));
+    bn->str = calloc(1,sizeof(char));
+
+    bn->str[0] = '0';
 
     return 0;
 
@@ -82,6 +86,7 @@ int bn_add_number(BIGNUM *bn, const uint8_t n) {
         if (resize_bn(bn, bn->size+1)) goto error;
         bn->num[bn->size - 1] = carry;
     }
+
     return 0;
 
     error:
@@ -105,6 +110,7 @@ int bn_mul_number(BIGNUM *bn, const uint8_t n) {
         if (resize_bn(bn, bn->size + 1)) goto error;
         bn->num[bn->size - 1] = carry;
     }
+
     return 0;
 
     error:
@@ -150,12 +156,17 @@ int bn_assign(BIGNUM *bn, BIGNUM* bn2) {
 
     if (!bn || !bn2) goto error;
 
-    // if (bn->num) 
-    //     free(bn->num);
+    if (bn->num) 
+         free(bn->num);
 
     if (resize_bn(bn,bn2->size) == -1) goto error;
 
     memcpy(bn->num, bn2->num, bn->size);
+
+    // string representation
+    size_t len = strlen(bn2->str);
+    if (!realloc(bn->str, len+1)) goto error;
+    strcpy(bn->str, bn2->str);
 
     return 0;
 
@@ -185,6 +196,9 @@ int bn_from_string(BIGNUM *bn, const char *n) {
         if (bn_mul_number(bn, 10)) goto error;
         if (bn_add_number(bn, n[i] - '0')) goto error;
     }
+
+    if (!realloc(bn->str, n_len)) goto error;
+    strcpy(bn->str, n);
 
     return 0;
 
@@ -290,6 +304,9 @@ int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
         if (resize_bn(res, size + 1)) goto error;
         res->num[size] = carry;
     }
+
+    free(res->str);
+    res->str = bn_to_string(res);
 
     return 0;
 
