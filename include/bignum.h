@@ -13,7 +13,7 @@ typedef struct {
     size_t size;
     size_t capacity;
     char *str;
-    bool sign;
+    bool positive;
 } BIGNUM;
 
 static inline double my_log(double x, uint32_t base) { return log(x) / log(base); }	
