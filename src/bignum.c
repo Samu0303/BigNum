@@ -1,4 +1,5 @@
 #include "bignum.h"
+#include <ctype.h>
 #include <math.h>
 #include <stdatomic.h>
 #include <stddef.h>
@@ -28,7 +29,7 @@ int init_bn(BIGNUM *bn) {
     return -1;
 }
 
-BIGNUM *init_bn_from_string(char *n) {
+BIGNUM *init_bn_from_string(char *n, size_t base) {
 
     BIGNUM *bn = malloc(sizeof(BIGNUM));
 
@@ -36,7 +37,7 @@ BIGNUM *init_bn_from_string(char *n) {
 
     char *s = n ? n : "0";
 
-    if (bn_from_string(bn, s)) {
+    if (bn_from_string(bn, s, base)) {
         free_bn(bn);
         goto error;
     }
@@ -197,9 +198,24 @@ bool bn_is_zero(BIGNUM *bn) {
     return (bn->size == 1 && !bn->num[0] && bn->positive);
 }
 
-int bn_from_string(BIGNUM *bn, const char *n) {
+static int char_to_digit(char c) {
+
+    c = toupper(c);
+
+    if ('0' <= c && c <= '9') {
+        return c - '0';
+    }
+    else if ('A' <= c && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    
+    return -1;
+}
+
+int bn_from_string(BIGNUM *bn, const char *n, size_t base) {
 
     if (!bn || !n) goto error;
+    if (base < 2 || base > 16) goto error;
     if (resize_bn(bn, 1)) goto error;
 
     size_t n_len = strlen(n);
@@ -212,11 +228,13 @@ int bn_from_string(BIGNUM *bn, const char *n) {
     }
 
     for (; i < n_len; i++) {
-        
-        if (n[i] < '0' || n[i] > '9') goto error;
 
-        if (bn_mul_number(bn, 10)) goto error;
-        if (bn_add_number(bn, n[i] - '0')) goto error;
+        int digit = char_to_digit(n[i]);
+
+        if (digit < 0 || digit >= base) goto error;
+
+        if (bn_mul_number(bn, base)) goto error;
+        if (bn_add_number(bn, digit)) goto error;
     }
 
     return 0;
