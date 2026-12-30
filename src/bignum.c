@@ -216,18 +216,33 @@ int bn_from_string(BIGNUM *bn, const char *n, size_t base) {
 
     if (!bn || !n) goto error;
     if (base < 2 || base > 16) goto error;
-    if (resize_bn(bn, 1)) goto error;
 
-    size_t n_len = strlen(n);
+    if (resize_bn(bn, 1)) goto error;
     memset(bn->num, 0, bn->size);
 
-    size_t i = 0;
-    if (n[0] == '-') {
-        i++;
-        bn->positive = false;
+    // sign
+    bool positive = *n != '-';
+    if (!positive) n++;
+
+    // prefix
+    if (n[0] == '0' && n[1]) {
+
+        int prefix = tolower((unsigned char)n[1]);
+
+        switch (base) {
+        case 2:
+            if (prefix == 'b') n += 2;
+            break;
+        case 8:
+            if (prefix == 'o') n += 2;
+            break;
+        case 16:
+            if (prefix == 'x') n += 2;
+            break;
+        }
     }
 
-    for (; i < n_len; i++) {
+    for (size_t i = 0; n[i]; i++) {
 
         int digit = char_to_digit(n[i]);
 
@@ -236,6 +251,8 @@ int bn_from_string(BIGNUM *bn, const char *n, size_t base) {
         if (bn_mul_number(bn, base)) goto error;
         if (bn_add_number(bn, digit)) goto error;
     }
+
+    bn->positive = bn_is_zero(bn) || positive;
 
     return 0;
 
