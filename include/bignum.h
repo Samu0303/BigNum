@@ -13,6 +13,7 @@ typedef struct {
     size_t size;
     size_t capacity;
     char *str;
+    bool sign;
 } BIGNUM;
 
 static inline double my_log(double x, uint32_t base) { return log(x) / log(base); }	
@@ -40,6 +41,8 @@ bool bn_l(BIGNUM *bn1, BIGNUM *bn2);
 bool bn_le(BIGNUM *bn1, BIGNUM *bn2);
 
 int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2);
+
+int bn_sub(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2);
 
 int bn_mul(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2);
 
