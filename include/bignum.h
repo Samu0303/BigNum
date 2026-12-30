@@ -12,7 +12,6 @@ typedef struct {
     uint8_t *num;
     size_t size;
     size_t capacity;
-    char *str;
     bool positive;
 } BIGNUM;
 

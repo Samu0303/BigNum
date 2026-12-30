@@ -20,9 +20,7 @@ int init_bn(BIGNUM *bn) {
     bn->size = 1;
     bn->capacity = init_capacity;
     bn->num = calloc(bn->capacity,sizeof(uint8_t));
-    bn->str = calloc(1,sizeof(char));
-
-    bn->str[0] = '0';
+    bn->positive = true;
 
     return 0;
 
@@ -164,13 +162,7 @@ int bn_assign(BIGNUM *bn, BIGNUM* bn2) {
 
     memcpy(bn->num, bn2->num, bn->size);
 
-    // string representation
-    size_t len = strlen(bn2->str);
-
-    char *tmp = realloc(bn->str, len+1);
-    if (!tmp) goto error;
-    bn->str = tmp;
-    strcpy(bn->str, bn2->str);
+    bn->positive = bn2->positive;
 
     return 0;
 
@@ -182,7 +174,7 @@ bool bn_is_zero(BIGNUM *bn) {
 
     if (!bn) return false;
 
-    return (bn->size == 1 && !bn->num[0]);
+    return (bn->size == 1 && !bn->num[0] && bn->positive);
 }
 
 int bn_from_string(BIGNUM *bn, const char *n) {
@@ -193,18 +185,20 @@ int bn_from_string(BIGNUM *bn, const char *n) {
     size_t n_len = strlen(n);
     memset(bn->num, 0, bn->size);
 
-    for (size_t i = 0; i < n_len; i++) {
+    size_t i = 0;
+    if (n[0] == '-') {
+        i++;
+        n_len--;
+        bn->positive = false;
+    }
+
+    for (; i < n_len; i++) {
         
         if (n[i] < '0' || n[i] > '9') goto error;
 
         if (bn_mul_number(bn, 10)) goto error;
         if (bn_add_number(bn, n[i] - '0')) goto error;
     }
-
-    char *tmp = realloc(bn->str, n_len);
-    if (!tmp) goto error;
-    bn->str = tmp;
-    strcpy(bn->str, n);
 
     return 0;
 
@@ -218,12 +212,20 @@ char *bn_to_string(BIGNUM *bn) {
 
     size_t digits = (size_t)(ceil(bn->size * (log_10(BASE))));
 
-    char *s = calloc(digits + 1, sizeof(char));
+    char *s = calloc(digits + 1 + !bn->positive, sizeof(char));
     size_t s_index = digits;
 
     BIGNUM bn2;
     init_bn(&bn2);
     bn_assign(&bn2, bn);
+
+    bn2.positive = true;
+
+    char *tmp = s;
+    if (!bn->positive) {
+        tmp[0] = '-';
+        tmp++;
+    }
 
     int remainder = 0;
 
@@ -232,10 +234,10 @@ char *bn_to_string(BIGNUM *bn) {
         remainder = bn_div_number(&bn2, 10);
         if (remainder == -1) goto error;
 
-        s[--s_index] = remainder + '0';
+        tmp[--s_index] = remainder + '0';
     } while (!bn_is_zero(&bn2));
 
-    memmove(s, s + s_index, digits - s_index + 1);
+    memmove(tmp, tmp + s_index, digits - s_index + 1);
 
     free_bn(&bn2);
 
@@ -245,7 +247,9 @@ char *bn_to_string(BIGNUM *bn) {
     return NULL;
 }
 
-int bn_cmp(BIGNUM *bn1, BIGNUM *bn2) {
+int bn_cmp_abs(BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!bn1 || !bn2) return -1;
 
     if (bn1->size < bn2->size) return -1;
     if (bn1->size > bn2->size) return 1;
@@ -257,6 +261,26 @@ int bn_cmp(BIGNUM *bn1, BIGNUM *bn2) {
     }
 
     return 0;
+}
+
+int bn_cmp(BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!bn1 || !bn2) return -1;
+
+    if (bn1->positive && !bn2->positive) {
+        return 1;
+    }
+    else if (!bn1->positive && bn2->positive) {
+        return -1;
+    }
+
+    if (!bn1->positive &&  !bn2->positive) {
+        BIGNUM *tmp = bn2;
+        bn2 = bn1;
+        bn1 = tmp;
+    }
+
+    return bn_cmp_abs(bn1,bn2);
 }
 
 bool bn_equal(BIGNUM *bn1, BIGNUM *bn2) {
@@ -311,8 +335,6 @@ static int bn_add_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
         res->num[size] = carry;
     }
 
-    free(res->str);
-    res->str = bn_to_string(res);
 
     return 0;
 
@@ -350,11 +372,6 @@ static int bn_mul_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
 
     if(bn_remove_zero(res)) goto error;
 
-    free(res->str);
-    res->str = bn_to_string(res);
-
-    if(!res->str) goto error;
-
     return 0;
 
     error:
@@ -385,10 +402,100 @@ static int bn_sub_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
 
     if (bn_remove_zero(res)) goto error;
 
-    free(res->str);
-    res->str = bn_to_string(res);
+    return 0;
 
-    if(!res->str) goto error;
+    error:
+    return -1;
+}
+
+int bn_negate(BIGNUM *bn) {
+    
+    if (!bn || bn_is_zero(bn)) return -1;
+
+    bn->positive = !bn->positive;
+
+    return 0;
+}
+
+int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!res || !bn1 || !bn2) goto error;
+
+    bool positive;
+
+    if (bn1->positive == bn2->positive) {
+
+        positive = bn1->positive;
+
+        if (bn_add_abs(res, bn1, bn2)) goto error;
+    }
+    else {
+
+        if (bn_cmp_abs(bn1,bn2) >= 0) {
+
+            positive = bn1->positive;
+            if (bn_sub_abs(res, bn1, bn2)) goto error;
+        }
+        else {
+
+            positive = bn2->positive;
+            if (bn_sub_abs(res, bn2, bn1)) goto error;
+        }
+    }
+
+    res->positive = bn_is_zero(res) || positive;
+
+    return 0;
+
+    error:
+    return -1;
+}
+
+int bn_sub(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!res || !bn1 || !bn2) goto error;
+
+    bool positive;
+
+    if (bn1->positive != bn2->positive) {
+
+        positive = bn1->positive;
+
+        if(bn_add_abs(res, bn1, bn2)) goto error;
+    }
+    else {
+
+        if (bn_cmp_abs(bn1, bn2) >= 0) {
+            
+            positive = bn1->positive;
+
+            if (bn_sub_abs(res, bn1, bn2)) goto error;
+        }
+        else {
+
+            positive = !bn1->positive;
+
+            if (bn_sub_abs(res, bn2, bn1)) goto error;
+        }
+    }
+
+    res->positive = bn_is_zero(res) || positive;
+
+    return 0;
+
+    error:
+    return -1;
+}
+
+int bn_mul(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!res || !bn1 || !bn2) goto error;
+
+    bool positive = !(bn1->positive ^ bn2->positive);
+
+    if (bn_mul_abs(res, bn1, bn2)) goto error;
+
+    res->positive = bn_is_zero(res) || positive;
 
     return 0;
 
