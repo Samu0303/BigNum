@@ -6,8 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
+#include <assert.h>
 
 #define MAX(a,b) ((a) >= (b) ? (a) : (b))
+#define MIN(a,b) ((a) < (b) ? (a) : (b))
 
 static const size_t init_capacity = 32;
 
@@ -282,7 +284,7 @@ bool bn_le(BIGNUM *bn1, BIGNUM *bn2) {
     return bn_cmp(bn1, bn2) <= 0;
 }
 
-int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+static int bn_add_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
 
     if (!res || !bn1 || !bn2) goto error;
 
@@ -318,7 +320,7 @@ int bn_add(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
     return -1;
 }
 
-int bn_mul(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+static int bn_mul_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
 
     if (!res || !bn1 || !bn2) goto error;
 
@@ -347,6 +349,41 @@ int bn_mul(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
     }
 
     if(bn_remove_zero(res)) goto error;
+
+    free(res->str);
+    res->str = bn_to_string(res);
+
+    if(!res->str) goto error;
+
+    return 0;
+
+    error:
+    return -1;
+}
+
+static int bn_sub_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
+
+    if (!bn1 || !bn2) goto error;
+
+    assert(bn_ge(bn1,bn2));
+
+    size_t size = bn1->size;
+
+    if(resize_bn(res, size)) goto error;
+
+    uint8_t borrow = 0;
+
+    for (size_t i = 0; i < bn1->size; i++) {
+
+        int16_t bi = i < bn2->size ? bn2->num[i] : 0;
+
+        int16_t sub = bn1->num[i] - bi - borrow;
+
+        res->num[i] = sub;
+        borrow = sub < 0;
+    }
+
+    if (bn_remove_zero(res)) goto error;
 
     free(res->str);
     res->str = bn_to_string(res);
