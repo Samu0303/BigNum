@@ -28,6 +28,26 @@ int init_bn(BIGNUM *bn) {
     return -1;
 }
 
+BIGNUM *init_bn_from_string(char *n) {
+
+    BIGNUM *bn = malloc(sizeof(BIGNUM));
+
+    if (!bn || init_bn(bn)) goto error;
+
+    char *s = n ? n : "0";
+
+    if (bn_from_string(bn, s)) {
+        free_bn(bn);
+        goto error;
+    }
+
+    return bn;
+
+    error:
+    free(bn);
+    return NULL;
+}
+
 void free_bn(BIGNUM *bn) {
 
     return;

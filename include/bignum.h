@@ -21,6 +21,8 @@ static inline double log_10(double x) { return my_log(x,10); }
 
 int init_bn(BIGNUM *bn);
 
+BIGNUM *init_bn_from_string(char* n);
+
 void free_bn(BIGNUM *bn);
 
 int bn_from_string(BIGNUM *bn, const char *n);
