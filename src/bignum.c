@@ -188,7 +188,6 @@ int bn_from_string(BIGNUM *bn, const char *n) {
     size_t i = 0;
     if (n[0] == '-') {
         i++;
-        n_len--;
         bn->positive = false;
     }
 
@@ -382,7 +381,7 @@ static int bn_sub_abs(BIGNUM *res, BIGNUM *bn1, BIGNUM *bn2) {
 
     if (!bn1 || !bn2) goto error;
 
-    assert(bn_ge(bn1,bn2));
+    assert(bn_cmp_abs(bn1,bn2) >= 0);
 
     size_t size = bn1->size;
 
